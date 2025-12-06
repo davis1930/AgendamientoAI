@@ -6,7 +6,7 @@ import AdminDashboard from './components/AdminDashboard';
 import ProfessionalDashboard from './components/ProfessionalDashboard';
 import Button from './components/Button';
 import Input from './components/Input';
-import { User as FirebaseUser } from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth'; // Use type import
 import { MOCK_ADMIN, MOCK_PROFESSIONALS } from './constants';
 
 const App: React.FC = () => {
@@ -392,7 +392,7 @@ Para que la App funcione, debes habilitar Firestore manualmente por seguridad:
 
   // 4. Chat View
   if (view === 'chat') {
-    return <ChatInterface />;
+    return <ChatInterface onBack={() => setView('landing')} />;
   }
 
   // 5. Register View

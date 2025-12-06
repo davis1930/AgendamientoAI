@@ -8,7 +8,8 @@ import {
   query, 
   where, 
   deleteDoc,
-  Timestamp 
+  Timestamp,
+  updateDoc
 } from 'firebase/firestore';
 import { 
   signInWithEmailAndPassword, 
@@ -18,9 +19,9 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   sendPasswordResetEmail,
-  User as FirebaseUser,
   getAuth
 } from 'firebase/auth';
+import type { User as FirebaseUser } from 'firebase/auth'; // Type-only import
 import { db, auth, googleProvider } from '../firebaseConfig';
 import { Professional, Booking, User, Schedule } from '../types';
 import { MOCK_ADMIN, MOCK_PROFESSIONALS } from '../constants';
@@ -44,12 +45,11 @@ const generateTimeSlots = (start: string, end: string, durationMinutes: number):
   const safeDuration = durationMinutes < 15 ? 30 : durationMinutes;
 
   while (current < endTime) {
-    const timeString = current.toLocaleTimeString('en-US', { 
-      hour12: false, 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-    slots.push(timeString);
+    // Manual formatting to avoid locale issues (e.g. AM/PM)
+    const h = current.getHours().toString().padStart(2, '0');
+    const m = current.getMinutes().toString().padStart(2, '0');
+    slots.push(`${h}:${m}`);
+    
     current.setMinutes(current.getMinutes() + safeDuration);
   }
   return slots;
@@ -304,6 +304,39 @@ export const Api = {
     return allSlots.filter(slot => !busyStartTimes.includes(slot));
   },
 
+  // --- NEW: Check for duplicate active bookings ---
+  checkActiveBooking: async (phone: string): Promise<Booking | null> => {
+    try {
+        // Query by phone and confirmed status
+        const q = query(
+            collection(db, 'bookings'), 
+            where('userPhone', '==', phone),
+            where('status', '==', 'confirmed')
+        );
+        
+        const snapshot = await getDocs(q);
+        
+        // Filter in memory for future dates (YYYY-MM-DD comparison works alphabetically)
+        const today = new Date().toISOString().split('T')[0];
+        
+        // Ensure d.data() properties exist before access
+        const activeBooking = snapshot.docs.map(d => ({id: d.id, ...d.data()} as Booking)).find(b => b.date && b.date >= today);
+        
+        return activeBooking || null;
+    } catch (e) {
+        console.error("Error checking active booking", e);
+        return null;
+    }
+  },
+
+  cancelBooking: async (bookingId: string): Promise<void> => {
+    const bookingRef = doc(db, 'bookings', bookingId);
+    // Option A: Delete it
+    // await deleteDoc(bookingRef); 
+    // Option B: Set status to cancelled (Better for history)
+    await updateDoc(bookingRef, { status: 'cancelled' });
+  },
+
   bookAppointment: async (
     professionalId: string, 
     slot: string, 
@@ -313,6 +346,7 @@ export const Api = {
     if (!auth.currentUser) {
       await signInAnonymously(auth);
     }
+    
     const proDoc = await getDoc(doc(db, 'professionals', professionalId));
     const proData = proDoc.data() as Professional;
 
@@ -320,7 +354,9 @@ export const Api = {
     const endDate = new Date();
     const duration = proData.appointmentDuration || 30;
     endDate.setHours(h, m + duration);
-    const endTime = endDate.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+    const eh = endDate.getHours().toString().padStart(2, '0');
+    const em = endDate.getMinutes().toString().padStart(2, '0');
+    const endTime = `${eh}:${em}`;
 
     const newBooking: Omit<Booking, 'id'> = {
       professionalId,
