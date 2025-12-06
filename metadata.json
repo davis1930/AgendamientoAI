@@ -1,0 +1,5 @@
+{
+  "name": "MedBooking Chat",
+  "description": "A comprehensive appointment booking system with a patient chat interface, professional dashboard, and engineering admin panel using React and Tailwind.",
+  "requestFramePermissions": []
+}
