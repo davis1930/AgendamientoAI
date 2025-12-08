@@ -305,12 +305,12 @@ export const Api = {
   },
 
   // --- NEW: Check for duplicate active bookings ---
-  checkActiveBooking: async (phone: string): Promise<Booking | null> => {
+  checkActiveBooking: async (documentId: string): Promise<Booking | null> => {
     try {
-        // Query by phone and confirmed status
+        // Query by documentId and confirmed status
         const q = query(
             collection(db, 'bookings'), 
-            where('userPhone', '==', phone),
+            where('userDocumentId', '==', documentId),
             where('status', '==', 'confirmed')
         );
         
@@ -340,7 +340,7 @@ export const Api = {
   bookAppointment: async (
     professionalId: string, 
     slot: string, 
-    userInfo: { name: string; phone: string }, 
+    userInfo: { name: string; phone: string; documentId: string }, 
     date: string
   ): Promise<Booking> => {
     if (!auth.currentUser) {
@@ -363,6 +363,7 @@ export const Api = {
       professionalName: proData.name,
       userName: userInfo.name,
       userPhone: userInfo.phone,
+      userDocumentId: userInfo.documentId,
       date,
       startTime: slot,
       endTime,

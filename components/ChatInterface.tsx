@@ -6,6 +6,7 @@ import Button from './Button';
 // Step definition for the Wizard
 type Step = 
   | 'IDENTIFICATION' 
+  | 'REGISTRATION'
   | 'EXISTING_BOOKING' 
   | 'SELECT_PROFESSIONAL' 
   | 'SELECT_DATE' 
@@ -26,7 +27,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
   const [error, setError] = useState<string | null>(null);
 
   // Data State
-  const [patientData, setPatientData] = useState({ name: '', phone: '' });
+  const [patientData, setPatientData] = useState({ name: '', phone: '', documentId: '' });
   const [existingBooking, setExistingBooking] = useState<Booking | null>(null);
   
   // Selection State
@@ -42,26 +43,34 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
     Api.getProfessionals().then(setProfessionals);
   }, []);
 
-  // --- LOGIC: STEP 1 - IDENTIFICATION ---
+  // --- LOGIC: STEP 1 - IDENTIFICATION (ONLY ID) ---
   const handleIdentitySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patientData.name || !patientData.phone) return;
+    if (!patientData.documentId) return;
     
     setLoading(true);
     setError(null);
     try {
-        const active = await Api.checkActiveBooking(patientData.phone);
+        const active = await Api.checkActiveBooking(patientData.documentId);
         if (active) {
             setExistingBooking(active);
             setStep('EXISTING_BOOKING');
         } else {
-            setStep('SELECT_PROFESSIONAL');
+            // New user or no active booking -> Ask for details
+            setStep('REGISTRATION');
         }
     } catch (e) {
-        setError("Error al verificar datos. Intente nuevamente.");
+        setError("Error al verificar documento. Intente nuevamente.");
     } finally {
         setLoading(false);
     }
+  };
+
+  // --- LOGIC: STEP 1.5 - REGISTRATION ---
+  const handleRegistrationSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!patientData.name || !patientData.phone) return;
+    setStep('SELECT_PROFESSIONAL');
   };
 
   // --- LOGIC: EXISTING BOOKING ---
@@ -73,7 +82,15 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
       try {
           await Api.cancelBooking(existingBooking.id);
           setExistingBooking(null);
-          setStep('SELECT_PROFESSIONAL'); // Move to booking flow
+          // After cancelling, we treat them as a "logged in" user who can book again
+          // If we have their name from booking we keep it, otherwise maybe redirect to Registration?
+          // For simplicity, let's pre-fill if we can or just go to Registration
+          setPatientData(prev => ({
+              ...prev,
+              name: existingBooking.userName,
+              phone: existingBooking.userPhone
+          }));
+          setStep('SELECT_PROFESSIONAL'); 
       } catch (e) {
           setError("No se pudo cancelar la cita. Contacte a soporte.");
       } finally {
@@ -189,15 +206,53 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
             </div>
         )}
 
-        {/* STEP 1: IDENTIFICATION */}
+        {/* STEP 1: IDENTIFICATION (DOCUMENT ONLY) */}
         {step === 'IDENTIFICATION' && (
             <div className="w-full space-y-6 animate-fade-in-up">
                 <div className="text-center mb-8">
                     <h2 className="text-2xl font-bold text-gray-900">Bienvenido</h2>
-                    <p className="text-gray-500 mt-2">Ingrese sus datos para verificar su historial y continuar.</p>
+                    <p className="text-gray-500 mt-2">Ingrese su documento de identidad para consultar o agendar citas.</p>
                 </div>
                 
                 <form onSubmit={handleIdentitySubmit} className="space-y-5 bg-white p-8 rounded-2xl shadow-xl shadow-indigo-100 border border-gray-100">
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">Cédula / Documento de Identidad</label>
+                        <input 
+                            required
+                            type="text"
+                            placeholder="Ej. 123456789"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-lg tracking-wide"
+                            value={patientData.documentId}
+                            onChange={e => setPatientData({...patientData, documentId: e.target.value})}
+                        />
+                    </div>
+                    <Button type="submit" className="w-full py-4 text-lg rounded-xl shadow-lg mt-4 bg-indigo-600 hover:bg-indigo-700">
+                        Consultar
+                    </Button>
+                </form>
+            </div>
+        )}
+
+        {/* STEP 1.5: REGISTRATION (For New Booking) */}
+        {step === 'REGISTRATION' && (
+            <div className="w-full space-y-6 animate-fade-in-up">
+                 <div className="flex items-center justify-between mb-2">
+                     <button onClick={() => setStep('IDENTIFICATION')} className="text-sm text-indigo-600 hover:underline">Atrás</button>
+                </div>
+                <div className="text-center mb-8">
+                    <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-900">Completar Datos</h2>
+                    <p className="text-gray-500 mt-2">No tienes citas activas. Ingresa tus datos para agendar una nueva.</p>
+                </div>
+                
+                <form onSubmit={handleRegistrationSubmit} className="space-y-5 bg-white p-8 rounded-2xl shadow-xl shadow-indigo-100 border border-gray-100">
+                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 mb-4">
+                        <span className="text-xs text-gray-500 uppercase font-bold">Documento</span>
+                        <div className="font-mono text-gray-800 font-bold">{patientData.documentId}</div>
+                    </div>
+
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">Nombre Completo</label>
                         <input 
@@ -210,7 +265,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono Móvil</label>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono de Contacto</label>
                         <input 
                             required
                             type="tel"
@@ -221,7 +276,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                         />
                     </div>
                     <Button type="submit" className="w-full py-4 text-lg rounded-xl shadow-lg mt-4 bg-indigo-600 hover:bg-indigo-700">
-                        Continuar
+                        Continuar Agendamiento
                     </Button>
                 </form>
             </div>
@@ -236,7 +291,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                         <h3 className="text-lg font-bold text-amber-900">Ya tiene una cita activa</h3>
                     </div>
                     <p className="text-sm text-amber-800 mb-6 leading-relaxed">
-                        Nuestro sistema indica que usted ya tiene una reserva confirmada. No es posible agendar una nueva sin cancelar la anterior.
+                        El documento <b>{existingBooking.userDocumentId}</b> ya tiene una reserva confirmada. No es posible agendar una nueva sin cancelar la anterior.
                     </p>
                     
                     <div className="bg-white rounded-xl border border-amber-100 p-5 shadow-sm mb-6">
@@ -257,6 +312,10 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                                 <p className="text-lg font-bold text-indigo-700">{existingBooking.startTime}</p>
                             </div>
                         </div>
+                         <div className="mt-4 pt-4 border-t border-gray-100">
+                             <p className="text-xs text-gray-500 uppercase font-bold">Paciente</p>
+                             <p className="text-sm text-gray-800">{existingBooking.userName}</p>
+                        </div>
                     </div>
 
                     <div className="flex flex-col gap-3">
@@ -276,7 +335,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
             <div className="w-full animate-fade-in-up">
                 <div className="flex items-center justify-between mb-6">
                      <h2 className="text-xl font-bold text-gray-900">Seleccione Profesional</h2>
-                     <button onClick={() => setStep('IDENTIFICATION')} className="text-sm text-indigo-600 hover:underline">Atrás</button>
+                     <button onClick={() => setStep('REGISTRATION')} className="text-sm text-indigo-600 hover:underline">Atrás</button>
                 </div>
                 
                 <div className="grid grid-cols-1 gap-4">
@@ -375,6 +434,16 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                         <button onClick={() => setStep('SELECT_SLOT')} className="text-xs text-indigo-600 underline">Editar</button>
                     </div>
                     <div className="p-6 space-y-4">
+                         <div className="flex items-center gap-4">
+                            <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path></svg>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-400 uppercase">Documento</p>
+                                <p className="font-semibold text-gray-800">{patientData.documentId}</p>
+                            </div>
+                        </div>
+                        <div className="h-px bg-gray-100"></div>
                         <div className="flex items-center gap-4">
                             <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>

@@ -37,6 +37,7 @@ export interface Booking {
   professionalName: string; // Denormalized for UI convenience
   userName: string;
   userPhone: string;
+  userDocumentId: string; // Added document ID
   date: string; // ISO Date YYYY-MM-DD
   startTime: string; // HH:mm
   endTime: string; // HH:mm

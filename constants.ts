@@ -48,6 +48,7 @@ export const MOCK_BOOKINGS: Booking[] = [
     professionalName: 'Dr. Juan Pérez',
     userName: 'Carlos Cliente',
     userPhone: '555-0101',
+    userDocumentId: '1001001',
     date: new Date().toISOString().split('T')[0],
     startTime: '09:00',
     endTime: '09:30',
@@ -59,6 +60,7 @@ export const MOCK_BOOKINGS: Booking[] = [
     professionalName: 'Dra. María Lopez',
     userName: 'Ana Paciente',
     userPhone: '555-0202',
+    userDocumentId: '1002002',
     date: new Date(Date.now() + 86400000).toISOString().split('T')[0], // Tomorrow
     startTime: '16:00',
     endTime: '16:30',
