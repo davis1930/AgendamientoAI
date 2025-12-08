@@ -343,8 +343,18 @@ export const Api = {
     userInfo: { name: string; phone: string; documentId: string }, 
     date: string
   ): Promise<Booking> => {
-    if (!auth.currentUser) {
-      await signInAnonymously(auth);
+    
+    // Auth Check Logic Wrapped
+    try {
+        if (!auth.currentUser) {
+            await signInAnonymously(auth);
+        }
+    } catch (e: any) {
+        console.error("Authentication Error:", e);
+        if (e.code === 'auth/operation-not-allowed') {
+            throw new Error("ERROR DE CONFIGURACIÓN: Debes habilitar 'Anónimo' en Firebase Console > Authentication > Sign-in method.");
+        }
+        throw new Error("Error de autenticación: " + e.message);
     }
     
     const proDoc = await getDoc(doc(db, 'professionals', professionalId));

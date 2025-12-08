@@ -319,7 +319,7 @@ const PatientBookingInterface: React.FC<ChatInterfaceProps> = ({ onBack }) => {
                     </div>
 
                     <div className="flex flex-col gap-3">
-                        <Button variant="danger" onClick={handleCancelBooking} className="w-full py-3 rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
+                        <Button variant="danger" onClick={handleCancelBooking} className="w-full py-3 rounded-xl shadow-md font-medium">
                             Cancelar esta Cita y Agendar Nueva
                         </Button>
                         <Button variant="ghost" onClick={onBack} className="w-full py-3">
